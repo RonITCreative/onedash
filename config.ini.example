@@ -1,0 +1,23 @@
+; MDash & OneUp ERP Configuration Template
+; Place the real config.ini ONE level above the web root (e.g., ../config.ini)
+; NEVER commit real credentials or encryption keys to version control.
+
+[email]
+admin_email = td.itcreative@impactproph.com
+username = td.itcreative@impactproph.com
+password = popvrijulihadwfy
+
+[database]
+host = localhost
+username = u416162286_onedash
+password = iMPACTPROTECH@2023
+name = u416162286_onedash
+
+[security]
+encryption_key = 1ab5603ea7654fbaf9fd24644687f1ea51076a4578a7e55ff7d80bc5816ee987
+
+[geoapify]
+api_key = ""
+
+[google_maps]
+api_key = ""
