@@ -1,0 +1,34 @@
+export interface CustomerRow {
+  customer_id: number;
+  customer_no: string;
+  customer_name: string;
+  dba?: string;
+  sales_rep?: string;
+  direct_number?: string;
+  customer_phone?: string;
+  customer_email?: string;
+  customer_fax?: string;
+  shipping_address?: string;
+  billing_address?: string;
+  billing_street?: string;
+  billing_line2?: string;
+  billing_city?: string;
+  billing_state?: string;
+  billing_zip?: string;
+  billing_country?: string;
+  same_delivery_address?: number;
+  shipping_street?: string;
+  shipping_line2?: string;
+  shipping_city?: string;
+  shipping_state?: string;
+  shipping_zip?: string;
+  shipping_country?: string;
+  acct_payable?: string;
+  customer_contact?: string;
+  pharmacy_status?: string;
+  is_deleted?: number;
+  customer_type?: 'COMPANY' | string;
+  customer_stage?: 'LEAD' | 'CUSTOMER' | string;
+  payment_terms_label?: string;
+  display_label?: string;
+}
