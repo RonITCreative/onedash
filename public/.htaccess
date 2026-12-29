@@ -32,13 +32,20 @@ DirectoryIndex index.php index.html
     # Serve logo as favicon (no .ico file needed)
     RewriteRule ^favicon\.ico$ /pics/mgp-clear.png [L]
 
-    # Serve Vite production assets (/assets/*), falling back to /dist/assets/* or index.php
+    # Serve Vite production assets (/assets/*) and brand images (/pics/*), falling back to /dist/* or index.php
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{DOCUMENT_ROOT}/dist/assets/$1 -f
     RewriteRule ^assets/(.*)$ /dist/assets/$1 [L]
 
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^assets/(.*)$ /index.php [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{DOCUMENT_ROOT}/dist/pics/$1 -f
+    RewriteRule ^pics/(.*)$ /dist/pics/$1 [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^pics/(.*)$ /index.php [L]
 
     # Redirect legacy /app/* SPA URLs to root /*
     RewriteCond %{THE_REQUEST} \s/+app/index\.html(\s|\?) [NC]

@@ -1,13 +1,15 @@
 <?php
 $uriPath = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
 
-if (preg_match('#^/assets/([A-Za-z0-9._/-]+)$#', $uriPath, $m)) {
-    $rel = ltrim($m[1], '/');
+if (preg_match('#^/(assets|pics)/([A-Za-z0-9._/-]+)$#', $uriPath, $m)) {
+    $prefix = $m[1];
+    $rel = ltrim($m[2], '/');
     if (strpos($rel, '..') === false) {
         $assetCandidates = [
-            __DIR__ . '/assets/' . $rel,
-            __DIR__ . '/dist/assets/' . $rel,
-            dirname(__DIR__) . '/frontend/dist/assets/' . $rel,
+            __DIR__ . '/' . $prefix . '/' . $rel,
+            __DIR__ . '/dist/' . $prefix . '/' . $rel,
+            dirname(__DIR__) . '/frontend/dist/' . $prefix . '/' . $rel,
+            dirname(__DIR__) . '/frontend/public/' . $prefix . '/' . $rel,
         ];
         foreach ($assetCandidates as $assetFile) {
             if (is_file($assetFile)) {
@@ -29,7 +31,10 @@ if (preg_match('#^/assets/([A-Za-z0-9._/-]+)$#', $uriPath, $m)) {
                     header_remove('X-Powered-By');
                     header('X-Content-Type-Options: nosniff');
                     header('Content-Type: ' . ($mimeMap[$ext] ?? 'application/octet-stream'));
-                    header('Cache-Control: public, max-age=31536000, immutable');
+                    $cacheControl = ($prefix === 'assets')
+                        ? 'public, max-age=31536000, immutable'
+                        : 'public, max-age=86400';
+                    header('Cache-Control: ' . $cacheControl);
                 }
                 readfile($assetFile);
                 exit;

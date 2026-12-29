@@ -3,18 +3,20 @@
 ; NEVER commit real credentials or encryption keys to version control.
 
 [email]
-admin_email = td.itcreative@impactproph.com
-username = td.itcreative@impactproph.com
-password = popvrijulihadwfy
+admin_email = admin@example.com
+username = ""
+password = ""
 
 [database]
 host = localhost
-username = u416162286_onedash
-password = iMPACTPROTECH@2023
-name = u416162286_onedash
+username = ""
+password = ""
+name = ""
 
 [security]
-encryption_key = 1ab5603ea7654fbaf9fd24644687f1ea51076a4578a7e55ff7d80bc5816ee987
+; Required: 64-character hex string or base64: key (32 bytes for AES-256-GCM)
+; Generate via: php -r "echo bin2hex(random_bytes(32)).PHP_EOL;"
+encryption_key = ""
 
 [geoapify]
 api_key = ""
