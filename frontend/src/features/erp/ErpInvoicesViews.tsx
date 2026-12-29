@@ -34,7 +34,6 @@ import {
   computeTotals,
   getInitials,
   isUploadedLegacyUrl,
-  paginateItems,
 } from './erpHelpers';
 
 export interface InvoiceDetailMeta {
@@ -49,10 +48,11 @@ export interface InvoiceDetailMeta {
 }
 
 interface ErpInvoicesListViewProps {
-  invData: { buckets: any; rows: any[] };
+  invData: { buckets: any; rows: any[]; total?: number };
   invBucket: 'all' | 'draft' | 'unpaid' | 'paid' | 'cancelled';
   invQ: string;
   invPage: number;
+  invLoading?: boolean;
   isAgent: boolean;
   canConvert: boolean;
   canVerifyPaid: boolean;
@@ -73,6 +73,7 @@ export const ErpInvoicesListView: React.FC<ErpInvoicesListViewProps> = ({
   invBucket,
   invQ,
   invPage,
+  invLoading = false,
   isAgent,
   canConvert,
   canVerifyPaid,
@@ -88,7 +89,9 @@ export const ErpInvoicesListView: React.FC<ErpInvoicesListViewProps> = ({
   onViewPdf,
 }) => {
   const invRows = invData.rows || [];
-  const invPaged = paginateItems(invRows, invPage);
+  const invTotal = Number(invData.total ?? invRows.length);
+  const totalPages = Math.max(1, Math.ceil(invTotal / ERP_PAGE_SIZE));
+  const safeInvPage = Math.min(Math.max(1, invPage), totalPages);
   const normInv = (val: unknown) => String(val ?? '').trim().replace(/^#/, '').toUpperCase();
   const targetInvNo = normInv(highlightInvoiceNo);
   const hasHighlight = highlightInvoiceId > 0 || targetInvNo !== '';
@@ -151,7 +154,7 @@ export const ErpInvoicesListView: React.FC<ErpInvoicesListViewProps> = ({
                   : 'Sales order & Main Tracker invoices, line-item editing & billing status ledger'}
               </p>
             </div>
-            <span className="cust-count-pill">{invRows.length} invoices</span>
+            <span className="cust-count-pill">{invTotal} invoices</span>
             {hasHighlight && (
               <span className="cust-notif-focus-pill">
                 <span>Highlighted: {highlightInvoiceNo || `Invoice #${highlightInvoiceId}`}</span>
@@ -208,15 +211,21 @@ export const ErpInvoicesListView: React.FC<ErpInvoicesListViewProps> = ({
                 <th className="cust-right">Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {!invPaged.pageItems.length ? (
+            <tbody className={invLoading ? 'opacity-60 transition-opacity' : undefined}>
+              {invLoading && !invRows.length ? (
+                <tr>
+                  <td colSpan={11} className="cust-empty-cell">
+                    <div className="cust-empty-box">Loading invoices...</div>
+                  </td>
+                </tr>
+              ) : !invRows.length ? (
                 <tr>
                   <td colSpan={11} className="cust-empty-cell">
                     <div className="cust-empty-box">No matching invoices found.</div>
                   </td>
                 </tr>
               ) : (
-                invPaged.pageItems.map((r, idx) => {
+                invRows.map((r, idx) => {
                   const rowVerified = Number(r.is_verified ?? 1) === 1 && r.status !== 'Draft';
                   const settled = Number(r.amount_paid || 0) + Number(r.credit_applied || 0);
                   const balDue =
@@ -383,7 +392,7 @@ export const ErpInvoicesListView: React.FC<ErpInvoicesListViewProps> = ({
             </tbody>
           </table>
         </div>
-        <Pagination page={invPaged.safePage} limit={ERP_PAGE_SIZE} total={invRows.length} onPageChange={onInvPageChange} />
+        <Pagination page={safeInvPage} limit={ERP_PAGE_SIZE} total={invTotal} onPageChange={onInvPageChange} />
       </section>
     </div>
   );

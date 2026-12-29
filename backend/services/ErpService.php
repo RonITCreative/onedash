@@ -201,9 +201,17 @@ class ErpService
         return ErpQuoteSalesService::convertSalesOrders($conn, $soIds, $convDate, $creditPlans);
     }
 
-    public static function listInvoices(mysqli $conn, string $bucket = 'all', string $q = '', bool $verifiedOnly = false): array
-    {
-        return ErpInvoiceService::listInvoices($conn, $bucket, $q, $verifiedOnly);
+    public static function listInvoices(
+        mysqli $conn,
+        string $bucket = 'all',
+        string $q = '',
+        bool $verifiedOnly = false,
+        int $page = 1,
+        int $limit = 20,
+        int $locateId = 0,
+        string $locateCode = ''
+    ): array {
+        return ErpInvoiceService::listInvoices($conn, $bucket, $q, $verifiedOnly, $page, $limit, $locateId, $locateCode);
     }
 
     public static function getInvoiceDetail(mysqli $conn, int $id, bool $verifiedOnly = false): ?array

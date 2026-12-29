@@ -15,8 +15,19 @@ require_once MDASH_BACKEND_ROOT . '/access/UploadGuard.php';
  */
 class ErpInvoiceService
 {
-    public static function listInvoices(mysqli $conn, string $bucket = 'all', string $q = '', bool $verifiedOnly = false): array
-    {
+    public static function listInvoices(
+        mysqli $conn,
+        string $bucket = 'all',
+        string $q = '',
+        bool $verifiedOnly = false,
+        int $page = 1,
+        int $limit = 20,
+        int $locateId = 0,
+        string $locateCode = ''
+    ): array {
+        $page = max(1, $page);
+        $limit = max(1, min(500, $limit));
+
         InvoiceSyncService::ensureAccountingSchema($conn);
         try {
             InvoiceSyncService::syncMissingTrackerInvoicesToErp($conn, $q);
@@ -31,7 +42,15 @@ class ErpInvoiceService
             'cancelled' => ['count' => 0, 'total' => 0.0],
         ];
         if (!Connection::tableExists($conn, 'erp_invoices')) {
-            return ['buckets' => $buckets, 'rows' => []];
+            return [
+                'buckets'       => $buckets,
+                'rows'          => [],
+                'total'         => 0,
+                'page'          => 1,
+                'limit'         => $limit,
+                'resolved_page' => 1,
+                'located_id'    => 0,
+            ];
         }
 
         $hasIsVerified = Connection::columnExists($conn, 'erp_invoices', 'is_verified');
@@ -116,6 +135,46 @@ class ErpInvoiceService
         $mtTrackExpr = $hasMtTrackCol ? "COALESCE(mt.tracking_number, '') AS tracking_number" : "'' AS tracking_number";
 
         $whereSql = 'WHERE ' . implode(' AND ', $where);
+        $fromJoinForFilter = "FROM erp_invoices i
+             LEFT JOIN customer c ON i.customer_id = c.customer_id
+             {$mtJoinSql}";
+        $countRow = Connection::fetchOne(
+            $conn,
+            "SELECT COUNT(*) AS total {$fromJoinForFilter} {$whereSql}",
+            $types,
+            $params
+        );
+        $total = (int)($countRow['total'] ?? 0);
+
+        $locatedId = 0;
+        $cleanLocateCode = self::normalizeInvoiceNoKey($locateCode);
+        if ($locateId > 0 || $cleanLocateCode !== '') {
+            $idRows = Connection::fetchAll(
+                $conn,
+                "SELECT i.erp_invoice_id, i.invoice_no
+                 {$fromJoinForFilter}
+                 {$whereSql}
+                 ORDER BY i.invoice_date DESC, i.erp_invoice_id DESC",
+                $types,
+                $params
+            );
+            foreach ($idRows as $idx => $ir) {
+                $rid = (int)($ir['erp_invoice_id'] ?? 0);
+                $rno = self::normalizeInvoiceNoKey((string)($ir['invoice_no'] ?? ''));
+                if (($locateId > 0 && $rid === $locateId) || ($cleanLocateCode !== '' && $rno === $cleanLocateCode)) {
+                    $locatedId = $rid;
+                    $page = intdiv((int)$idx, $limit) + 1;
+                    break;
+                }
+            }
+        }
+
+        $totalPages = max(1, (int)ceil($total / $limit));
+        if ($page > $totalPages) {
+            $page = $totalPages;
+        }
+        $offset = ($page - 1) * $limit;
+
         $rows = Connection::fetchAll(
             $conn,
             "SELECT i.erp_invoice_id AS invoice_id, i.invoice_no, i.customer_id,
@@ -131,9 +190,10 @@ class ErpInvoiceService
              {$mtJoinSql}
              LEFT JOIN erp_sales_orders so ON i.source_so_id = so.so_header_id
              {$whereSql}
-             ORDER BY i.invoice_date DESC, i.erp_invoice_id DESC LIMIT 500",
-            $types,
-            $params
+             ORDER BY i.invoice_date DESC, i.erp_invoice_id DESC
+             LIMIT ?, ?",
+            $types . 'ii',
+            array_merge($params, [$offset, $limit])
         );
 
         // Batch detect ERP item rows & uploaded legacy invoice PDFs so Tracker uploads keep their original PDF
@@ -223,7 +283,15 @@ class ErpInvoiceService
         }
         unset($r);
 
-        return ['buckets' => $buckets, 'rows' => $rows];
+        return [
+            'buckets'       => $buckets,
+            'rows'          => $rows,
+            'total'         => $total,
+            'page'          => $page,
+            'limit'         => $limit,
+            'resolved_page' => $page,
+            'located_id'    => $locatedId,
+        ];
     }
 
     public static function getInvoiceDetail(mysqli $conn, int $id, bool $verifiedOnly = false): ?array

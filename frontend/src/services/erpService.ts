@@ -224,11 +224,30 @@ export const erpService = {
       credit_plans: creditPlans || {},
     }),
 
-  listInvoices: (bucket: string, q = '') =>
-    apiGet<{ success: boolean; data: { buckets: any; rows: any[] } }>(API_ENDPOINTS.erp.api, {
+  listInvoices: (
+    bucket: string,
+    q = '',
+    options?: { page?: number; limit?: number; locate_id?: number; locate_code?: string }
+  ) =>
+    apiGet<{
+      success: boolean;
+      data: {
+        buckets: any;
+        rows: any[];
+        total: number;
+        page?: number;
+        limit?: number;
+        resolved_page?: number;
+        located_id?: number;
+      };
+    }>(API_ENDPOINTS.erp.api, {
       action: 'invoices',
       bucket,
       q,
+      page: options?.page ?? 1,
+      limit: options?.limit ?? 20,
+      ...(options?.locate_id ? { locate_id: options.locate_id } : {}),
+      ...(options?.locate_code ? { locate_code: options.locate_code } : {}),
     }),
 
   getInvoiceDetail: (id: number) =>

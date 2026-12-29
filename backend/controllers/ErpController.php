@@ -123,7 +123,16 @@ class ErpController extends BaseController
                             (int)($_GET['customer_id'] ?? 0)
                         ));
                     case 'invoices':
-                        self::jsonSuccess(ErpService::listInvoices($conn, (string)($_GET['bucket'] ?? 'all'), (string)($_GET['q'] ?? ''), $isAgent));
+                        self::jsonSuccess(ErpService::listInvoices(
+                            $conn,
+                            (string)($_GET['bucket'] ?? 'all'),
+                            (string)($_GET['q'] ?? ''),
+                            $isAgent,
+                            (int)($_GET['page'] ?? 1),
+                            (int)($_GET['limit'] ?? 20),
+                            (int)($_GET['locate_id'] ?? 0),
+                            (string)($_GET['locate_code'] ?? '')
+                        ));
                     case 'invoice_detail':
                         $inv = ErpService::getInvoiceDetail($conn, (int)($_GET['id'] ?? 0), $isAgent);
                         if (!$inv) {

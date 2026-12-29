@@ -172,19 +172,29 @@ export const OneUpErpPage: React.FC = () => {
   const [soList, setSoList] = useState<any[]>([]);
   const [soQ, setSoQ] = useState('');
   const [soStatusFilter, setSoStatusFilter] = useState('All');
-  const [invData, setInvData] = useState<{ buckets: any; rows: any[] }>({ buckets: {}, rows: [] });
+  const [invData, setInvData] = useState<{ buckets: any; rows: any[]; total?: number }>({
+    buckets: {},
+    rows: [],
+    total: 0,
+  });
   const [invBucket, setInvBucket] = useState<'all' | 'draft' | 'unpaid' | 'paid' | 'cancelled'>('all');
   const [invQ, setInvQ] = useState('');
+  const [invLoading, setInvLoading] = useState(false);
+  const [invReloadNonce, setInvReloadNonce] = useState(0);
   const [poList, setPoList] = useState<any[]>([]);
   const [poQ, setPoQ] = useState('');
   const [poStatusFilter, setPoStatusFilter] = useState('All');
 
-  // Client-side pagination per directory/table view
+  // Pagination per directory/table view (Invoices is server-side; others are client-side)
   const [quotePage, setQuotePage] = useState(1);
   const [soPage, setSoPage] = useState(1);
   const [invPage, setInvPage] = useState(1);
   const [poPage, setPoPage] = useState(1);
   const [vndPage, setVndPage] = useState(1);
+  const pendingInvLocateRef = useRef<{ id: number; code: string } | null>(null);
+  const suppressInvPageFetchRef = useRef(0);
+  const invFetchSeqRef = useRef(0);
+  const prevInvQRef = useRef('');
 
   // Modals
   const [custModal, setCustModal] = useState<{ open: boolean; id: number; pickForSo?: boolean; pickForQuote?: boolean }>({ open: false, id: 0 });
@@ -390,10 +400,49 @@ export const OneUpErpPage: React.FC = () => {
   }, [soQ, soStatusFilter]);
 
   const loadInvoices = useCallback(() => {
-    erpService.listInvoices(invBucket, invQ)
-      .then((res) => setInvData(res?.data || { buckets: {}, rows: [] }))
-      .catch(() => { });
-  }, [invBucket, invQ]);
+    const locate = pendingInvLocateRef.current;
+    const hadLocate = Boolean(locate);
+    const seq = ++invFetchSeqRef.current;
+
+    setInvLoading(true);
+    erpService
+      .listInvoices(invBucket, invQ, {
+        page: invPage,
+        limit: ERP_PAGE_SIZE,
+        ...(locate?.id ? { locate_id: locate.id } : {}),
+        ...(locate?.code ? { locate_code: locate.code } : {}),
+      })
+      .then((res) => {
+        if (seq !== invFetchSeqRef.current) return;
+        const payload = res?.data;
+        if (!payload) {
+          setInvData({ buckets: {}, rows: [], total: 0 });
+          return;
+        }
+        if (locate) {
+          pendingInvLocateRef.current = null;
+        }
+        const resolvedPage = Number(payload.resolved_page ?? payload.page ?? invPage);
+        if (resolvedPage > 0 && resolvedPage !== invPage) {
+          suppressInvPageFetchRef.current = resolvedPage;
+          setInvPage(resolvedPage);
+        }
+        setInvData({
+          buckets: payload.buckets || {},
+          rows: payload.rows || [],
+          total: Number(payload.total ?? (payload.rows || []).length),
+        });
+      })
+      .catch(() => { })
+      .finally(() => {
+        if (seq === invFetchSeqRef.current) {
+          setInvLoading(false);
+          if (hadLocate) {
+            setNotifFetchPending(false);
+          }
+        }
+      });
+  }, [invBucket, invQ, invPage]);
 
   const loadPurchaseOrders = useCallback(() => {
     if (!canPurchasing) return;
@@ -470,13 +519,12 @@ export const OneUpErpPage: React.FC = () => {
         setInvQ('');
         setInvBucket('all');
         setInvPage(1);
+        pendingInvLocateRef.current = hInvId > 0 || hInvNo ? { id: hInvId, code: hInvNo } : null;
         setNotifHighlight(hInvId > 0 || hInvNo ? { kind: 'inv', id: hInvId, code: hInvNo, trigger: triggerTs } : null);
-        setNotifFetchPending(true);
-        erpService
-          .listInvoices('all', '')
-          .then((res) => setInvData(res?.data || { buckets: {}, rows: [] }))
-          .catch(() => { })
-          .finally(() => setNotifFetchPending(false));
+        if (hInvId > 0 || hInvNo) {
+          setNotifFetchPending(true);
+        }
+        setInvReloadNonce((n) => n + 1);
       } else if (allowedView === 'quotes') {
         setQuoteQ('');
         setQuoteStatusFilter('All');
@@ -538,22 +586,16 @@ export const OneUpErpPage: React.FC = () => {
       }
     } else if (notifHighlight.kind === 'inv' && view === 'invoices') {
       list = invData.rows || [];
-      currentPage = invPage;
-      setPageFn = setInvPage;
       const idx = list.findIndex(
         (r) =>
           (notifHighlight.id > 0 && Number(r.invoice_id) === notifHighlight.id) ||
           (targetCode !== '' && normCode(r.invoice_no) === targetCode)
       );
       if (idx >= 0) {
-        const targetPage = Math.floor(idx / ERP_PAGE_SIZE) + 1;
-        if (currentPage !== targetPage) {
-          setPageFn(targetPage);
-          return;
-        }
         rowDomId = `inv-${list[idx].invoice_id}`;
       } else if (targetCode !== '' && invQ === '' && fallbackSearchTriggerRef.current !== notifHighlight.trigger) {
         fallbackSearchTriggerRef.current = notifHighlight.trigger;
+        setInvPage(1);
         setInvQ(notifHighlight.code);
         return;
       }
@@ -624,12 +666,30 @@ export const OneUpErpPage: React.FC = () => {
       loadSalesOrders();
     } else if (view === 'invoices') {
       loadCustomers('', 'All');
-      loadInvoices();
     } else if (view === 'purchase_orders') loadPurchaseOrders();
     else if (view === 'customer_statement' || view === 'new_quote' || view === 'new_sales_order') {
       loadCustomers('', 'All');
     }
-  }, [view, quoteQ, quoteStatusFilter, vndQ, soQ, soStatusFilter, invBucket, invQ, poQ, poStatusFilter, loadCustomers, loadQuotes, loadVendors, loadSalesOrders, loadInvoices, loadPurchaseOrders]);
+  }, [view, quoteQ, quoteStatusFilter, vndQ, soQ, soStatusFilter, poQ, poStatusFilter, loadCustomers, loadQuotes, loadVendors, loadSalesOrders, loadPurchaseOrders]);
+
+  useEffect(() => {
+    if (view !== 'invoices') return;
+    if (suppressInvPageFetchRef.current > 0 && suppressInvPageFetchRef.current === invPage) {
+      suppressInvPageFetchRef.current = 0;
+      return;
+    }
+    suppressInvPageFetchRef.current = 0;
+    const qChanged = prevInvQRef.current !== invQ;
+    if (qChanged && !pendingInvLocateRef.current) {
+      const t = window.setTimeout(() => {
+        prevInvQRef.current = invQ;
+        loadInvoices();
+      }, 180);
+      return () => window.clearTimeout(t);
+    }
+    prevInvQRef.current = invQ;
+    loadInvoices();
+  }, [view, invQ, invReloadNonce, loadInvoices, invPage]);
 
   // Products, Customers & Credit Memos moved to canonical pages — redirect legacy ?view=* links
   useEffect(() => {
@@ -2153,6 +2213,7 @@ export const OneUpErpPage: React.FC = () => {
             invBucket={invBucket}
             invQ={invQ}
             invPage={invPage}
+            invLoading={invLoading}
             isAgent={isAgent}
             canConvert={canConvert}
             canVerifyPaid={canVerifyPaid}
@@ -2505,8 +2566,13 @@ export const OneUpErpPage: React.FC = () => {
             onConverted={() => {
               loadSummary();
               if (view === 'invoices') {
-                loadInvoices();
+                if (invPage !== 1) {
+                  setInvPage(1);
+                } else {
+                  loadInvoices();
+                }
               } else {
+                setInvPage(1);
                 setView('invoices');
               }
             }}
