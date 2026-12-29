@@ -129,22 +129,12 @@ class FileStreamService
         mdash_stream_safe_file($safePath, $downloadName ?: basename($safePath), $inline);
     }
 
-    public static function streamInvoice(
+    private static function lookupInvoiceFileName(
         mysqli $conn,
         int $invoiceId,
         string $invoiceNo,
-        string $fileParam,
-        bool $inline
-    ): void {
-        if ($invoiceId <= 0 && $invoiceNo === '' && $fileParam === '') {
-            http_response_code(400);
-            exit('Invalid invoice reference provided.');
-        }
-        if (strlen($invoiceNo) > 100 || strlen($fileParam) > 255) {
-            http_response_code(400);
-            exit('Invalid invoice parameter length.');
-        }
-
+        string $fileParam
+    ): ?string {
         if ($invoiceId > 0) {
             $invoiceData = Connection::fetchOne(
                 $conn,
@@ -170,11 +160,59 @@ class FileStreamService
         }
 
         if (!$invoiceData || empty($invoiceData['invoice_file'])) {
+            return null;
+        }
+
+        $fileName = basename(str_replace('\\', '/', (string)$invoiceData['invoice_file']));
+        return $fileName !== '' ? $fileName : null;
+    }
+
+    /**
+     * Resolve the safe on-disk path for a legacy uploaded invoice file, or null if absent.
+     */
+    public static function resolveInvoiceFilePath(
+        mysqli $conn,
+        int $invoiceId,
+        string $invoiceNo = '',
+        string $fileParam = ''
+    ): ?string {
+        if ($invoiceId <= 0 && $invoiceNo === '' && $fileParam === '') {
+            return null;
+        }
+        if (strlen($invoiceNo) > 100 || strlen($fileParam) > 255) {
+            return null;
+        }
+
+        $fileName = self::lookupInvoiceFileName($conn, $invoiceId, $invoiceNo, $fileParam);
+        if ($fileName === null) {
+            return null;
+        }
+
+        return mdash_resolve_storage_file('invoices', $fileName, ['uploads/invoices', 'uploads', 'invoices']);
+    }
+
+    public static function streamInvoice(
+        mysqli $conn,
+        int $invoiceId,
+        string $invoiceNo,
+        string $fileParam,
+        bool $inline
+    ): void {
+        if ($invoiceId <= 0 && $invoiceNo === '' && $fileParam === '') {
+            http_response_code(400);
+            exit('Invalid invoice reference provided.');
+        }
+        if (strlen($invoiceNo) > 100 || strlen($fileParam) > 255) {
+            http_response_code(400);
+            exit('Invalid invoice parameter length.');
+        }
+
+        $fileName = self::lookupInvoiceFileName($conn, $invoiceId, $invoiceNo, $fileParam);
+        if ($fileName === null) {
             http_response_code(404);
             exit('Invoice not found.');
         }
 
-        $fileName = basename(str_replace('\\', '/', (string)$invoiceData['invoice_file']));
         $filePath = mdash_resolve_storage_file('invoices', $fileName, ['uploads/invoices', 'uploads', 'invoices']);
         if ($filePath === null) {
             http_response_code(404);

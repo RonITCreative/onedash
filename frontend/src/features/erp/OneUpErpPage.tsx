@@ -350,7 +350,6 @@ export const OneUpErpPage: React.FC = () => {
   const [invCustomerEmail, setInvCustomerEmail] = useState('');
   const [invTrackerId, setInvTrackerId] = useState(0);
   const [invTrackerUrl, setInvTrackerUrl] = useState('');
-  const [invViewUrl, setInvViewUrl] = useState('');
   const [invDownloadUrl, setInvDownloadUrl] = useState('');
 
   // Purchase Order Editor State
@@ -984,7 +983,6 @@ export const OneUpErpPage: React.FC = () => {
       setInvCustomerEmail(d.customer_email || '');
       setInvTrackerId(Number(d.tracker_id || 0));
       setInvTrackerUrl(d.tracker_url || '');
-      setInvViewUrl(d.view_url || '');
       setInvDownloadUrl(d.download_url || '');
       setInvDetailMeta({
         amountPaid: Number(d.amount_paid || 0),
@@ -2281,7 +2279,6 @@ export const OneUpErpPage: React.FC = () => {
             invPaymentVerifiedAt={invPaymentVerifiedAt}
             invTrackerId={invTrackerId}
             invTrackerUrl={invTrackerUrl}
-            invViewUrl={invViewUrl}
             invDownloadUrl={invDownloadUrl}
             invDetailMeta={invDetailMeta}
             onCustomerChange={setInvCustomerId}
