@@ -900,7 +900,19 @@ class ErpInvoiceService
             $custRow = $custId > 0
                 ? Connection::fetchOne($conn, 'SELECT customer_name, customer_email FROM customer WHERE customer_id = ? LIMIT 1', 'i', [$custId])
                 : null;
-            $custName = !empty($custRow['customer_name']) ? normalize_upper((string)$custRow['customer_name']) : 'UNKNOWN CUSTOMER';
+            $mtAcctFallback = '';
+            if (empty($custRow['customer_name']) && !empty($existing['main_tracker_id']) && Connection::tableExists($conn, 'mgp_maintracker')) {
+                $mtNameRow = Connection::fetchOne(
+                    $conn,
+                    'SELECT account_name FROM mgp_maintracker WHERE mgptracker_id = ? LIMIT 1',
+                    'i',
+                    [(int)$existing['main_tracker_id']]
+                );
+                $mtAcctFallback = trim((string)($mtNameRow['account_name'] ?? ''));
+            }
+            $custName = !empty($custRow['customer_name'])
+                ? normalize_upper((string)$custRow['customer_name'])
+                : ($mtAcctFallback !== '' ? normalize_upper($mtAcctFallback) : 'UNKNOWN CUSTOMER');
             $custEmail = !empty($custRow['customer_email']) ? normalize_email((string)$custRow['customer_email']) : '';
 
             if ($hasBalCol) {
@@ -961,7 +973,7 @@ class ErpInvoiceService
                     $ptTypes .= 'i';
                     $ptParams[] = $invoiceId;
                 }
-                if ($invNoUpper !== '') {
+                if ($custId > 0 && $invNoUpper !== '') {
                     $ptWhere[] = '(customer_id = ? AND UPPER(TRIM(inv_number)) = ?)';
                     $ptTypes .= 'is';
                     array_push($ptParams, $custId, $invNoUpper);
@@ -1004,12 +1016,19 @@ class ErpInvoiceService
                 ]);
 
                 if ($cleanRef !== '') {
-                    $dupTx = Connection::fetchOne(
-                        $conn,
-                        'SELECT trans_id FROM `transaction` WHERE customer_id = ? AND UPPER(TRIM(trans_no)) = ? LIMIT 1',
-                        'is',
-                        [$custId, $cleanRef]
-                    );
+                    $dupTx = $custId > 0
+                        ? Connection::fetchOne(
+                            $conn,
+                            'SELECT trans_id FROM `transaction` WHERE customer_id = ? AND UPPER(TRIM(trans_no)) = ? LIMIT 1',
+                            'is',
+                            [$custId, $cleanRef]
+                        )
+                        : Connection::fetchOne(
+                            $conn,
+                            'SELECT trans_id FROM `transaction` WHERE UPPER(TRIM(trans_invoice)) = ? AND UPPER(TRIM(trans_no)) = ? LIMIT 1',
+                            'ss',
+                            [$invNoUpper, $cleanRef]
+                        );
                     if (!$dupTx) {
                         $linkedTxId = PaymentChargeService::insertLedgerTransactionRow($conn, [
                             'customer_id'    => $custId,
@@ -1086,7 +1105,7 @@ class ErpInvoiceService
                             [$invoiceId]
                         );
                     }
-                    if (!$ptLookup && $invNo !== '') {
+                    if (!$ptLookup && $custId > 0 && $invNo !== '') {
                         $ptLookup = Connection::fetchOne(
                             $conn,
                             'SELECT proc_trackerid FROM process_tracker WHERE customer_id = ? AND UPPER(TRIM(inv_number)) = ? ORDER BY proc_trackerid DESC LIMIT 1',

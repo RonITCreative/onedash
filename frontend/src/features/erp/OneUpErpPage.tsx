@@ -330,6 +330,7 @@ export const OneUpErpPage: React.FC = () => {
   const [invId, setInvId] = useState(0);
   const [invNo, setInvNo] = useState('Auto (CINV-*)');
   const [invCustomerId, setInvCustomerId] = useState<number | ''>('');
+  const [invCustomerName, setInvCustomerName] = useState('');
   const [invSourceSoCode, setInvSourceSoCode] = useState('');
   const [invDate, setInvDate] = useState(todayYmd());
   const [invDueDate, setInvDueDate] = useState('');
@@ -964,6 +965,7 @@ export const OneUpErpPage: React.FC = () => {
       setInvId(resolvedId);
       setInvNo(d.invoice_no || 'CINV');
       setInvCustomerId(Number(d.customer_id) || '');
+      setInvCustomerName(String(d.customer_name || ''));
       setInvSourceSoCode(d.source_so_code || '');
       setInvDate(d.invoice_date || todayYmd());
       setInvDueDate(d.due_date || '');
@@ -2260,6 +2262,7 @@ export const OneUpErpPage: React.FC = () => {
             invId={invId}
             invNo={invNo}
             invCustomerId={invCustomerId}
+            invCustomerName={invCustomerName}
             invSourceSoCode={invSourceSoCode}
             invDate={invDate}
             invDueDate={invDueDate}

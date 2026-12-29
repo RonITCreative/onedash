@@ -392,6 +392,7 @@ interface ErpInvoiceEditorViewProps {
   invId: number;
   invNo: string;
   invCustomerId: number | '';
+  invCustomerName?: string;
   invSourceSoCode: string;
   invDate: string;
   invDueDate: string;
@@ -444,6 +445,7 @@ export const ErpInvoiceEditorView: React.FC<ErpInvoiceEditorViewProps> = ({
   invId,
   invNo,
   invCustomerId,
+  invCustomerName = '',
   invSourceSoCode,
   invDate,
   invDueDate,
@@ -718,6 +720,11 @@ export const ErpInvoiceEditorView: React.FC<ErpInvoiceEditorViewProps> = ({
                     </option>
                   ))}
                 </select>
+                {!invCustomerId && invCustomerName && invCustomerName !== 'Unknown' && (
+                  <div className="cust-sub text-amber-700 dark:text-amber-300 mt-1">
+                    Tracker account: <strong>{invCustomerName}</strong> (not linked to a Customer record)
+                  </div>
+                )}
               </div>
               <div>
                 <label className="cust-label">Payment Terms</label>
